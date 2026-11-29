@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="ru">
 <head>
@@ -5,25 +6,208 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Football Career</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
+
   <style>
-    body { margin:0; padding:24px; font-family:system-ui,sans-serif;
-      background:var(--tg-theme-bg-color,#fff); color:var(--tg-theme-text-color,#000); text-align:center; }
-    h1 { font-size:24px; }
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 20px;
+      font-family: system-ui, sans-serif;
+      background: var(--tg-theme-bg-color, #10141d);
+      color: var(--tg-theme-text-color, #fff);
+    }
+
+    h1 { text-align: center; margin-bottom: 5px; }
+    .subtitle { text-align: center; opacity: .65; margin-bottom: 25px; }
+
+    input, button {
+      width: 100%;
+      padding: 14px;
+      border-radius: 12px;
+      border: none;
+      font-size: 15px;
+      margin-bottom: 10px;
+    }
+
+    input {
+      background: var(--tg-theme-secondary-bg-color, #252b38);
+      color: var(--tg-theme-text-color, #fff);
+    }
+
+    button {
+      background: var(--tg-theme-button-color, #2481cc);
+      color: var(--tg-theme-button-text-color, #fff);
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    .card {
+      background: var(--tg-theme-secondary-bg-color, #202735);
+      padding: 16px;
+      border-radius: 14px;
+      margin: 12px 0;
+      text-align: left;
+    }
+
+    .club-name { font-size: 18px; font-weight: bold; }
+    .info { opacity: .7; font-size: 14px; margin-top: 6px; }
+    .player { padding: 10px 0; border-bottom: 1px solid #7775; }
+    .hidden { display: none; }
+    #status { text-align: center; opacity: .75; margin: 15px 0; }
+    #back { margin-top: 15px; }
   </style>
 </head>
+
 <body>
+
   <h1>⚽ Football Career</h1>
-  <p id="hello">Загрузка...</p>
-  <script>
-    const tg = window.Telegram && window.Telegram.WebApp;
-    if (tg) {
-      tg.ready(); tg.expand();
-      const u = tg.initDataUnsafe && tg.initDataUnsafe.user;
-      document.getElementById("hello").textContent =
-        "Привет, " + (u ? u.first_name : "игрок") + "! Игра скоро будет здесь.";
-    } else {
-      document.getElementById("hello").textContent = "Открой эту страницу из Telegram.";
+  <p class="subtitle">Твоя футбольная карьера</p>
+
+  <section id="home">
+    <input id="chatId" type="text" placeholder="Введи ID своей лиги">
+    <button onclick="loadClubs()">Показать клубы</button>
+    <div id="clubs"></div>
+  </section>
+
+  <section id="squadSection" class="hidden">
+    <div id="squad"></div>
+    <button id="back" onclick="goBack()">← Назад к клубам</button>
+  </section>
+
+  <p id="status"></p>
+
+<script>
+  const tg = window.Telegram?.WebApp;
+  if (tg) {
+    tg.ready();
+    tg.expand();
+  }
+
+  const API = "http://78.154.103.28:14820";
+
+  const status = document.getElementById("status");
+  const clubsBox = document.getElementById("clubs");
+  const squadBox = document.getElementById("squad");
+
+  async function loadClubs() {
+    const chatId = document.getElementById("chatId").value.trim();
+
+    if (!chatId) {
+      status.textContent = "Введи ID лиги.";
+      return;
     }
-  </script>
+
+    status.textContent = "Загружаем клубы...";
+    clubsBox.innerHTML = "";
+
+    try {
+      const response = await fetch(
+        `${API}/api/clubs?chat_id=${encodeURIComponent(chatId)}`
+      );
+
+      const data = await response.json();
+
+      if (!response.ok) throw new Error(data.error || "Ошибка загрузки");
+
+      if (!data.clubs.length) {
+        status.textContent = "Клубы пока не найдены.";
+        return;
+      }
+
+      data.clubs.forEach(club => {
+        const card = document.createElement("div");
+        card.className = "card";
+
+        const name = document.createElement("div");
+        name.className = "club-name";
+        name.textContent = club.name;
+
+        const info = document.createElement("div");
+        info.className = "info";
+        info.textContent =
+          `${club.league || "Лига"} · Бюджет: ${club.budget ?? "—"}`;
+
+        const owner = document.createElement("div");
+        owner.className = "info";
+        owner.textContent = `Владелец: ${club.owner_name || "Не указан"}`;
+
+        const button = document.createElement("button");
+        button.textContent = "Открыть состав";
+        button.style.marginTop = "12px";
+        button.onclick = () => loadSquad(club.id);
+
+        card.append(name, info, owner, button);
+        clubsBox.appendChild(card);
+      });
+
+      status.textContent = `Найдено клубов: ${data.clubs.length}`;
+
+    } catch (error) {
+      status.textContent = "Ошибка: " + error.message;
+    }
+  }
+
+  async function loadSquad(clubId) {
+    status.textContent = "Загружаем состав...";
+    squadBox.innerHTML = "";
+
+    try {
+      const response = await fetch(`${API}/api/squad/${clubId}`);
+      const data = await response.json();
+
+      if (!response.ok) throw new Error(data.error || "Ошибка загрузки");
+
+      const title = document.createElement("h2");
+      title.textContent = data.club.name;
+      squadBox.appendChild(title);
+
+      const budget = document.createElement("p");
+      budget.textContent = `Бюджет: ${data.club.budget}`;
+      squadBox.appendChild(budget);
+
+      if (!data.players.length) {
+        const empty = document.createElement("p");
+        empty.textContent = "В составе пока нет игроков.";
+        squadBox.appendChild(empty);
+      }
+
+      data.players.forEach(player => {
+        const item = document.createElement("div");
+        item.className = "player";
+
+        const name = document.createElement("b");
+        name.textContent = player.name;
+
+        const info = document.createElement("div");
+        info.className = "info";
+        info.textContent =
+          `${player.pos} · ${player.age} лет · Рейтинг ${player.rating}`;
+
+        const stats = document.createElement("div");
+        stats.className = "info";
+        stats.textContent =
+          `Матчи: ${player.apps} · Голы: ${player.goals} · Ассисты: ${player.assists}`;
+
+        item.append(name, info, stats);
+        squadBox.appendChild(item);
+      });
+
+      document.getElementById("home").classList.add("hidden");
+      document.getElementById("squadSection").classList.remove("hidden");
+      status.textContent = "";
+
+    } catch (error) {
+      status.textContent = "Ошибка: " + error.message;
+    }
+  }
+
+  function goBack() {
+    document.getElementById("squadSection").classList.add("hidden");
+    document.getElementById("home").classList.remove("hidden");
+    status.textContent = "";
+  }
+</script>
+
 </body>
 </html>
