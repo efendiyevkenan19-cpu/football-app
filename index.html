@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Football Career</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    body { margin:0; padding:24px; font-family:system-ui,sans-serif;
+      background:var(--tg-theme-bg-color,#fff); color:var(--tg-theme-text-color,#000); text-align:center; }
+    h1 { font-size:24px; }
+  </style>
+</head>
+<body>
+  <h1>⚽ Football Career</h1>
+  <p id="hello">Загрузка...</p>
+  <script>
+    const tg = window.Telegram && window.Telegram.WebApp;
+    if (tg) {
+      tg.ready(); tg.expand();
+      const u = tg.initDataUnsafe && tg.initDataUnsafe.user;
+      document.getElementById("hello").textContent =
+        "Привет, " + (u ? u.first_name : "игрок") + "! Игра скоро будет здесь.";
+    } else {
+      document.getElementById("hello").textContent = "Открой эту страницу из Telegram.";
+    }
+  </script>
+</body>
+</html>
